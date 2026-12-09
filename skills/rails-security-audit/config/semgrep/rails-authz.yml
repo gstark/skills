@@ -1,0 +1,94 @@
+# Custom Semgrep rules for the "what no tool will find" bug classes.
+# Each hit is a lead for manual review, not a confirmed bug.
+# Add app-specific rules in this folder; scan-code.sh loads every file here.
+rules:
+  - id: rails-unscoped-find-from-params
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      $MODEL.$FIND(params...) loads a record by a user-supplied id with no
+      owner scope. Confirm an authorization check (policy, scope, or
+      current_user.<assoc>.find) runs before the record is used. (IDOR)
+    patterns:
+      - pattern-either:
+          - pattern: '$MODEL.$FIND(params[...], ...)'
+          - pattern: '$MODEL.$FIND(params.$FETCH(...), ...)'
+          - pattern: '$MODEL.$FIND(..., id: params[...], ...)'
+      - metavariable-regex:
+          metavariable: $MODEL
+          regex: ^[A-Z]\w*(::[A-Z]\w*)*$
+      - metavariable-regex:
+          metavariable: $FIND
+          regex: ^(find|find_by|find_by!|find_by_id|where)$
+    paths:
+      exclude: [test/, spec/, db/]
+
+  - id: rails-permit-sensitive-attribute
+    languages: [ruby]
+    severity: WARNING
+    message: >-
+      Strong params permit :$KEY. A user can set this attribute directly.
+      Confirm only admins reach this path or the value is overwritten. (mass assignment)
+    patterns:
+      - pattern: '$P.permit(..., $KEY, ...)'
+      - metavariable-regex:
+          metavariable: $KEY
+          regex: ^:(admin|is_admin|superuser|super_admin|role|roles|role_id|account_id|organization_id|org_id|tenant_id|pod_id|user_id|owner_id|created_by_id|plan|permissions|confirmed_at|verified|approved|status|balance|credits|price|amount)$
+
+  - id: rails-permit-bang
+    languages: [ruby]
+    severity: ERROR
+    message: params.permit! allows every attribute. (mass assignment)
+    pattern: 'params.permit!'
+
+  - id: rails-user-input-to-dangerous-sink
+    languages: [ruby]
+    severity: ERROR
+    message: >-
+      Request data reaches a dangerous call. Confirm an allow-list sits between them.
+      (class lookup, file path, dynamic dispatch, open redirect, or unsafe render)
+    mode: taint
+    pattern-sources:
+      - pattern: 'params'
+      - pattern: 'cookies'
+      - pattern: 'request.$ANY'
+    pattern-sanitizers:
+      - pattern: 'Integer(...)'
+      - pattern: '$X.to_i'
+      - pattern: 'File.basename(...)'
+    pattern-sinks:
+      - patterns:
+          - pattern-either:
+              - pattern: '$X.constantize'
+              - pattern: '$X.safe_constantize'
+              - pattern: 'Object.const_get($X, ...)'
+              - pattern: '$O.send($X, ...)'
+              - pattern: '$O.public_send($X, ...)'
+              - pattern: '$O.try($X, ...)'
+              - pattern: 'send_file($X, ...)'
+              - pattern: 'send_data(File.read($X), ...)'
+              - pattern: 'File.$FM($X, ...)'
+              - pattern: 'IO.$FM($X, ...)'
+              - pattern: 'Pathname.new($X, ...)'
+              - pattern: 'render(file: $X, ...)'
+              - pattern: 'render(inline: $X, ...)'
+              - pattern: 'render(template: $X, ...)'
+              - pattern: 'render($X)'
+              - pattern: 'redirect_to($X, ...)'
+              - pattern: 'YAML.unsafe_load($X, ...)'
+              - pattern: 'Marshal.load($X, ...)'
+          - focus-metavariable: $X
+    paths:
+      exclude: [test/, spec/]
+
+  - id: rails-skip-authorization
+    languages: [ruby]
+    severity: INFO
+    message: >-
+      $CB skips an authorization or CSRF check. List every action it covers
+      and confirm each one is meant to be public.
+    patterns:
+      - pattern: '$CB(...)'
+      - metavariable-regex:
+          metavariable: $CB
+          regex: ^(skip_before_action|skip_after_action|skip_authorization|skip_policy_scope|skip_verify_authorized|skip_forgery_protection)$

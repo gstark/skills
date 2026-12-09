@@ -1,0 +1,1459 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Page Header Consolidation Report</title>
+    <style>
+      :root {
+        --paper: #f6f0e4;
+        --paper-2: #fffaf0;
+        --ink: #191611;
+        --muted: #70695d;
+        --line: #d8cab7;
+        --line-strong: #8a7b67;
+        --green: #126b55;
+        --green-soft: #d7eadf;
+        --red: #ad3d32;
+        --red-soft: #f4d7cd;
+        --gold: #b8781f;
+        --gold-soft: #f4e2bb;
+        --blue: #285f8f;
+        --blue-soft: #d8e7ef;
+        --shadow: 0 18px 44px rgb(42 32 17 / 16%);
+        --mono: 'SFMono-Regular', 'Cascadia Code', 'Liberation Mono', Menlo, monospace;
+        --serif: Georgia, 'Iowan Old Style', 'Palatino Linotype', serif;
+        --sans: Avenir, 'Gill Sans', 'Trebuchet MS', sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        margin: 0;
+        color: var(--ink);
+        background:
+          linear-gradient(90deg, rgb(138 123 103 / 10%) 1px, transparent 1px) 0 0 / 44px 44px,
+          linear-gradient(rgb(138 123 103 / 8%) 1px, transparent 1px) 0 0 / 44px 44px,
+          var(--paper);
+        font-family: var(--sans);
+      }
+
+      a {
+        color: inherit;
+      }
+
+      .deck {
+        height: 100vh;
+        overflow-y: auto;
+        scroll-snap-type: y mandatory;
+      }
+
+      .slide {
+        min-height: 100vh;
+        scroll-snap-align: start;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        padding: clamp(28px, 4vw, 56px);
+        border-bottom: 1px solid var(--line);
+        position: relative;
+      }
+
+      .slide::before {
+        content: '';
+        position: absolute;
+        inset: 18px;
+        border: 1px solid rgb(138 123 103 / 42%);
+        pointer-events: none;
+      }
+
+      .slide-kicker {
+        display: flex;
+        justify-content: space-between;
+        gap: 20px;
+        align-items: center;
+        color: var(--muted);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        position: relative;
+        z-index: 1;
+      }
+
+      .slide-body {
+        align-self: center;
+        position: relative;
+        z-index: 1;
+        width: min(1180px, 100%);
+        margin: 0 auto;
+      }
+
+      .slide-footer {
+        display: flex;
+        justify-content: space-between;
+        gap: 24px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 12px;
+        position: relative;
+        z-index: 1;
+      }
+
+      h1,
+      h2,
+      h3 {
+        margin: 0;
+        font-family: var(--serif);
+        font-weight: 700;
+        line-height: 0.98;
+        letter-spacing: 0;
+      }
+
+      h1 {
+        max-width: 980px;
+        font-size: clamp(56px, 8vw, 116px);
+      }
+
+      h2 {
+        max-width: 980px;
+        font-size: clamp(42px, 6vw, 84px);
+      }
+
+      h3 {
+        font-size: clamp(25px, 3vw, 38px);
+      }
+
+      p {
+        margin: 0;
+        color: var(--muted);
+        font-size: clamp(17px, 1.9vw, 23px);
+        line-height: 1.45;
+      }
+
+      code,
+      pre {
+        font-family: var(--mono);
+      }
+
+      pre {
+        margin: 0;
+        white-space: pre-wrap;
+        line-height: 1.48;
+        font-size: 14px;
+      }
+
+      .lede {
+        max-width: 820px;
+        margin-top: 28px;
+      }
+
+      .masthead-grid {
+        display: grid;
+        grid-template-columns: 1fr minmax(280px, 430px);
+        gap: clamp(32px, 6vw, 80px);
+        align-items: end;
+      }
+
+      .stamp {
+        border: 2px solid var(--ink);
+        padding: 22px;
+        box-shadow: 8px 8px 0 var(--gold-soft);
+        background: var(--paper-2);
+      }
+
+      .stamp strong {
+        display: block;
+        font-family: var(--serif);
+        font-size: 40px;
+        line-height: 1;
+      }
+
+      .stamp span {
+        display: block;
+        margin-top: 8px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+
+      .two-col {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: clamp(22px, 4vw, 48px);
+        align-items: stretch;
+      }
+
+      .three-col {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 18px;
+      }
+
+      .panel {
+        background: rgb(255 250 240 / 86%);
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: clamp(18px, 2vw, 28px);
+        box-shadow: var(--shadow);
+      }
+
+      .panel.clean {
+        box-shadow: none;
+        background: rgb(255 250 240 / 64%);
+      }
+
+      .panel h3 {
+        margin-bottom: 14px;
+      }
+
+      .stat-strip {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 14px;
+        margin-top: 34px;
+      }
+
+      .stat {
+        border: 1px solid var(--line-strong);
+        border-radius: 6px;
+        background: var(--paper-2);
+        padding: 18px;
+      }
+
+      .stat strong {
+        display: block;
+        font-family: var(--serif);
+        font-size: clamp(34px, 5vw, 60px);
+        line-height: 0.9;
+      }
+
+      .stat span {
+        display: block;
+        margin-top: 10px;
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 12px;
+        text-transform: uppercase;
+      }
+
+      .tagline {
+        display: inline-flex;
+        align-items: center;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        background: var(--paper-2);
+        padding: 8px 13px;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 12px;
+      }
+
+      .compare {
+        display: grid;
+        gap: 18px;
+      }
+
+      .browser {
+        border: 1px solid var(--line-strong);
+        border-radius: 6px;
+        overflow: hidden;
+        background: #fffdf6;
+      }
+
+      .browser-bar {
+        display: flex;
+        gap: 6px;
+        border-bottom: 1px solid var(--line);
+        background: #ebe0cf;
+        padding: 10px;
+      }
+
+      .dot {
+        width: 10px;
+        height: 10px;
+        border: 1px solid var(--line-strong);
+        border-radius: 50%;
+        background: var(--paper-2);
+      }
+
+      .ui-page {
+        padding: 18px;
+      }
+
+      .ui-header {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        gap: 12px;
+        align-items: start;
+      }
+
+      .ui-title {
+        height: 24px;
+        width: 142px;
+        border-radius: 4px;
+        background: var(--ink);
+      }
+
+      .ui-subtitle {
+        height: 10px;
+        width: 210px;
+        margin-top: 8px;
+        border-radius: 4px;
+        background: var(--line);
+      }
+
+      .ui-button {
+        height: 34px;
+        width: 128px;
+        border-radius: 5px;
+        background: var(--green);
+      }
+
+      .ui-controls {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        margin-top: 16px;
+        padding-top: 0;
+      }
+
+      .ui-control {
+        height: 36px;
+        border: 1px solid var(--line);
+        border-radius: 5px;
+        background: var(--paper-2);
+      }
+
+      .ui-table {
+        margin-top: 24px;
+        display: grid;
+        gap: 10px;
+      }
+
+      .ui-row {
+        height: 28px;
+        border-radius: 4px;
+        background: repeating-linear-gradient(
+          90deg,
+          rgb(40 95 143 / 13%) 0,
+          rgb(40 95 143 / 13%) 90px,
+          rgb(18 107 85 / 12%) 90px,
+          rgb(18 107 85 / 12%) 170px
+        );
+      }
+
+      .before .ui-controls {
+        border-top: 1px solid var(--line);
+        padding-top: 16px;
+      }
+
+      .after .ui-controls {
+        border-top: 0;
+      }
+
+      .label {
+        display: inline-block;
+        margin-bottom: 10px;
+        border-radius: 999px;
+        padding: 7px 10px;
+        font-family: var(--mono);
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+      }
+
+      .label.before {
+        color: var(--red);
+        background: var(--red-soft);
+      }
+
+      .label.after {
+        color: var(--green);
+        background: var(--green-soft);
+      }
+
+      .bullets {
+        display: grid;
+        gap: 16px;
+        margin-top: 26px;
+      }
+
+      .bullet {
+        display: grid;
+        grid-template-columns: 34px 1fr;
+        gap: 14px;
+        align-items: start;
+        color: var(--ink);
+        font-size: clamp(17px, 1.7vw, 22px);
+        line-height: 1.4;
+      }
+
+      .bullet::before {
+        content: '';
+        width: 13px;
+        height: 13px;
+        margin-top: 8px;
+        border: 2px solid var(--ink);
+        background: var(--gold-soft);
+        box-shadow: 4px 4px 0 var(--line);
+      }
+
+      .code-pair {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 18px;
+        margin-top: 24px;
+      }
+
+      .code-box {
+        border: 1px solid var(--line-strong);
+        border-radius: 6px;
+        overflow: hidden;
+        background: #171510;
+        color: #f6f0e4;
+      }
+
+      .code-title {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        border-bottom: 1px solid rgb(246 240 228 / 22%);
+        padding: 10px 14px;
+        color: #ddcaa7;
+        font-family: var(--mono);
+        font-size: 12px;
+        text-transform: uppercase;
+      }
+
+      .code-box pre {
+        margin: 0;
+        overflow-x: auto;
+        padding: 15px;
+      }
+
+      .code-box code {
+        color: inherit;
+        font-family: var(--mono);
+        font-size: 14px;
+        line-height: 1.48;
+      }
+
+      .formatter-pill {
+        border: 1px solid rgb(246 240 228 / 24%);
+        border-radius: 999px;
+        color: #f4e2bb;
+        font-size: 10px;
+        padding: 4px 7px;
+      }
+
+      .token-keyword {
+        color: #a7d5ff;
+      }
+
+      .token-type {
+        color: #f4d58d;
+      }
+
+      .token-prop {
+        color: #b8e0c8;
+      }
+
+      .token-punctuation {
+        color: #c9bda9;
+      }
+
+      .change-table {
+        width: 100%;
+        border-collapse: collapse;
+        margin-top: 26px;
+        background: rgb(255 250 240 / 74%);
+        border: 1px solid var(--line);
+      }
+
+      .change-table th,
+      .change-table td {
+        border-bottom: 1px solid var(--line);
+        padding: 12px 14px;
+        text-align: left;
+        vertical-align: top;
+        font-size: 15px;
+        line-height: 1.35;
+      }
+
+      .change-table th {
+        color: var(--muted);
+        font-family: var(--mono);
+        font-size: 12px;
+        text-transform: uppercase;
+      }
+
+      .badge {
+        display: inline-block;
+        margin: 3px 5px 3px 0;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        padding: 6px 9px;
+        background: var(--paper-2);
+        font-family: var(--mono);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .file-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 12px;
+        margin-top: 24px;
+      }
+
+      .file {
+        border-left: 5px solid var(--line-strong);
+        background: rgb(255 250 240 / 80%);
+        padding: 12px 14px;
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.35;
+      }
+
+      .file.added {
+        border-left-color: var(--green);
+      }
+
+      .file.changed {
+        border-left-color: var(--gold);
+      }
+
+      .file.tests {
+        border-left-color: var(--blue);
+      }
+
+      .flow-layout {
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        gap: 18px;
+        margin-top: 24px;
+      }
+
+      .sidebar-sketch,
+      .canvas-sketch {
+        min-height: 340px;
+        border: 1px solid var(--line-strong);
+        border-radius: 6px;
+        background: var(--paper-2);
+        overflow: hidden;
+      }
+
+      .sidebar-sketch .top {
+        padding: 13px 16px;
+        color: var(--paper-2);
+        background: var(--ink);
+        font-family: var(--mono);
+        font-size: 12px;
+        text-transform: uppercase;
+      }
+
+      .sidebar-sketch .item {
+        height: 44px;
+        border-bottom: 1px solid var(--line);
+        margin-left: 0;
+        background: linear-gradient(90deg, var(--green) 0 4px, transparent 4px), #fffdf6;
+      }
+
+      .sidebar-sketch .item:nth-child(3) {
+        background: linear-gradient(90deg, var(--gold) 0 4px, transparent 4px), #efe4d2;
+      }
+
+      .canvas-sketch {
+        display: grid;
+        place-items: center;
+        padding: 28px;
+      }
+
+      .empty-state {
+        max-width: 420px;
+        border: 1px solid var(--line);
+        border-radius: 6px;
+        padding: 28px;
+        text-align: center;
+        background: #fffdf6;
+      }
+
+      .empty-icon {
+        width: 56px;
+        height: 56px;
+        margin: 0 auto 16px;
+        border: 1px solid var(--line-strong);
+        border-radius: 6px;
+        background:
+          linear-gradient(90deg, transparent 45%, var(--green) 45% 55%, transparent 55%),
+          linear-gradient(transparent 45%, var(--green) 45% 55%, transparent 55%), var(--green-soft);
+      }
+
+      .bar-chart {
+        display: grid;
+        gap: 14px;
+        margin-top: 28px;
+      }
+
+      .bar {
+        display: grid;
+        grid-template-columns: 190px 1fr 72px;
+        gap: 12px;
+        align-items: center;
+        font-family: var(--mono);
+        font-size: 13px;
+      }
+
+      .bar-track {
+        height: 18px;
+        border: 1px solid var(--line-strong);
+        background: var(--paper-2);
+      }
+
+      .bar-fill {
+        height: 100%;
+        background: var(--green);
+      }
+
+      .callout {
+        margin-top: 28px;
+        border-left: 8px solid var(--green);
+        background: rgb(215 234 223 / 70%);
+        padding: 20px 24px;
+      }
+
+      .callout p {
+        color: var(--ink);
+      }
+
+      .nav {
+        position: fixed;
+        right: 20px;
+        top: 50%;
+        transform: translateY(-50%);
+        z-index: 5;
+        display: grid;
+        gap: 8px;
+      }
+
+      .nav button {
+        width: 11px;
+        height: 11px;
+        border: 1px solid var(--ink);
+        border-radius: 50%;
+        background: var(--paper-2);
+        cursor: pointer;
+      }
+
+      .nav button.active {
+        background: var(--ink);
+      }
+
+      .controls {
+        position: fixed;
+        right: 18px;
+        bottom: 18px;
+        z-index: 5;
+        display: flex;
+        gap: 8px;
+      }
+
+      .controls button {
+        border: 1px solid var(--ink);
+        border-radius: 6px;
+        background: var(--paper-2);
+        color: var(--ink);
+        cursor: pointer;
+        font-family: var(--mono);
+        font-size: 12px;
+        padding: 9px 12px;
+      }
+
+      @media (max-width: 860px) {
+        .masthead-grid,
+        .two-col,
+        .three-col,
+        .code-pair,
+        .file-grid,
+        .flow-layout,
+        .stat-strip {
+          grid-template-columns: 1fr;
+        }
+
+        .slide {
+          min-height: auto;
+          padding: 28px 22px 72px;
+        }
+
+        .slide::before,
+        .nav {
+          display: none;
+        }
+
+        .bar {
+          grid-template-columns: 1fr;
+          gap: 6px;
+        }
+      }
+
+      @media print {
+        body {
+          background: #ffffff;
+        }
+
+        .deck {
+          height: auto;
+          overflow: visible;
+        }
+
+        .slide {
+          min-height: 100vh;
+          page-break-after: always;
+        }
+
+        .nav,
+        .controls {
+          display: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <nav class="nav" aria-label="Slide navigation"></nav>
+    <div class="controls" aria-label="Presentation controls">
+      <button type="button" data-prev>Prev</button>
+      <button type="button" data-next>Next</button>
+    </div>
+
+    <main class="deck" id="deck">
+      <section class="slide" id="slide-1">
+        <div class="slide-kicker">
+          <span>Diff report</span>
+          <span>main...HEAD</span>
+        </div>
+        <div class="slide-body masthead-grid">
+          <div>
+            <span class="tagline">epic/consolidate-page-headers-for-core-list-pages</span>
+            <h1>Page Header Consolidation</h1>
+            <p class="lede">
+              A presentation-style report on how this branch changes the core list-page header
+              system compared with <code>main</code>.
+            </p>
+          </div>
+          <aside class="stamp">
+            <strong>34 files</strong>
+            <span>1043 insertions / 552 deletions</span>
+            <span>Generated from local git diff on 2026-04-15</span>
+          </aside>
+        </div>
+        <div class="slide-footer">
+          <span>Source: git diff --stat main...HEAD</span>
+          <span>1 / 11</span>
+        </div>
+      </section>
+
+      <section class="slide" id="slide-2">
+        <div class="slide-kicker">
+          <span>Executive summary</span>
+          <span>The work in one sentence</span>
+        </div>
+        <div class="slide-body">
+          <h2>Headers now own the whole top-of-page command area.</h2>
+          <div class="bullets">
+            <div class="bullet">
+              <span>
+                <code>PageHeader</code> changes from a title plus optional right-side content into a
+                composition point for <code>actions</code> and responsive <code>controls</code>.
+              </span>
+            </div>
+            <div class="bullet">
+              <span>
+                Core list pages stop rendering a separate <code>SearchFieldContainer</code>
+                directly beneath the header; search, filters, segmented controls, and sort controls
+                move into the header controls row.
+              </span>
+            </div>
+            <div class="bullet">
+              <span>
+                Flowcharts gets the biggest cleanup: creation state leaves the sidebar, a shared
+                flowcharts header owns modals, and the index route gains an intentional empty state.
+              </span>
+            </div>
+          </div>
+          <div class="stat-strip">
+            <div class="stat"><strong>12</strong><span>branch commits</span></div>
+            <div class="stat"><strong>34</strong><span>changed files</span></div>
+            <div class="stat"><strong>6</strong><span>new test files / updates</span></div>
+            <div class="stat"><strong>1</strong><span>generator updated</span></div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>Primary pattern: actions + controls</span>
+          <span>2 / 11</span>
+        </div>
+      </section>
+
+      <section class="slide" id="slide-3">
+        <div class="slide-kicker">
+          <span>Visual before / after</span>
+          <span>List page structure</span>
+        </div>
+        <div class="slide-body">
+          <h2>The visible page rhythm is flatter and more predictable.</h2>
+          <div class="two-col" style="margin-top: 30px">
+            <div class="panel clean">
+              <span class="label before">main</span>
+              <div class="browser before">
+                <div class="browser-bar">
+                  <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                </div>
+                <div class="ui-page">
+                  <div class="ui-header">
+                    <div>
+                      <div class="ui-title"></div>
+                      <div class="ui-subtitle"></div>
+                    </div>
+                    <div class="ui-button"></div>
+                  </div>
+                  <div class="ui-controls">
+                    <div class="ui-control" style="width: 260px"></div>
+                    <div class="ui-control" style="width: 140px"></div>
+                    <div class="ui-control" style="width: 118px"></div>
+                  </div>
+                  <div class="ui-table">
+                    <div class="ui-row"></div>
+                    <div class="ui-row"></div>
+                    <div class="ui-row"></div>
+                  </div>
+                </div>
+              </div>
+              <p style="margin-top: 16px">
+                Header and filter bar are sibling regions. Each page decides its own spacing and
+                wrapping behavior.
+              </p>
+            </div>
+            <div class="panel clean">
+              <span class="label after">this branch</span>
+              <div class="browser after">
+                <div class="browser-bar">
+                  <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+                </div>
+                <div class="ui-page">
+                  <div class="ui-header">
+                    <div>
+                      <div class="ui-title"></div>
+                      <div class="ui-subtitle"></div>
+                    </div>
+                    <div class="ui-button"></div>
+                  </div>
+                  <div class="ui-controls">
+                    <div class="ui-control" style="width: 260px"></div>
+                    <div class="ui-control" style="width: 140px"></div>
+                    <div class="ui-control" style="width: 118px"></div>
+                  </div>
+                  <div class="ui-table">
+                    <div class="ui-row"></div>
+                    <div class="ui-row"></div>
+                    <div class="ui-row"></div>
+                  </div>
+                </div>
+              </div>
+              <p style="margin-top: 16px">
+                The top region has one owner. Actions sit opposite the title; controls live in the
+                responsive row below.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span
+            >Representative of Checklists, Employees, Posts, Tags, Clients, Orders, Library</span
+          >
+          <span>3 / 11</span>
+        </div>
+      </section>
+
+      <section class="slide" id="slide-4">
+        <div class="slide-kicker">
+          <span>API delta</span>
+          <span>src/components/PageHeader.tsx</span>
+        </div>
+        <div class="slide-body">
+          <h2><code>PageHeader</code> becomes the reusable contract.</h2>
+          <div class="code-pair">
+            <div class="code-box">
+              <div class="code-title">
+                <span>main shape</span>
+                <span class="formatter-pill">Prettier</span>
+              </div>
+              <pre><code data-format="typescript">export function PageHeader({ title, subtitle, rightContent }: { title: React.ReactNode; subtitle?: React.ReactNode; rightContent?: React.ReactNode; })</code></pre>
+            </div>
+            <div class="code-box">
+              <div class="code-title">
+                <span>this branch shape</span>
+                <span class="formatter-pill">Prettier</span>
+              </div>
+              <pre><code data-format="typescript">export function PageHeader({ title, subtitle, rightContent, actions, controls }: { title: React.ReactNode; subtitle?: React.ReactNode; rightContent?: React.ReactNode; actions?: React.ReactNode; controls?: React.ReactNode; })</code></pre>
+            </div>
+          </div>
+          <div class="callout">
+            <p>
+              Backwards compatibility is intentional: <code>rightContent</code> still works, but
+              <code>actions</code> takes precedence when both are supplied. New list work should use
+              <code>actions</code> and <code>controls</code>.
+            </p>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>PageHeader diff: +34 / -14</span>
+          <span>4 / 11</span>
+        </div>
+      </section>
+
+      <section class="slide" id="slide-5">
+        <div class="slide-kicker">
+          <span>Migration pattern</span>
+          <span>Repeated across list pages</span>
+        </div>
+        <div class="slide-body">
+          <h2>The mechanical change is consistent.</h2>
+          <table class="change-table">
+            <thead>
+              <tr>
+                <th>On main</th>
+                <th>On this branch</th>
+                <th>Behavioral effect</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>PageHeader rightContent={...}</code></td>
+                <td><code>PageHeader actions={...}</code></td>
+                <td>Action slots get a semantic name without breaking old callers.</td>
+              </tr>
+              <tr>
+                <td><code>&lt;SearchFieldContainer&gt;</code> after the header</td>
+                <td><code>controls={...}</code> inside <code>PageHeader</code></td>
+                <td>Search, filters, tabs, and sort controls wrap from one shared layout.</td>
+              </tr>
+              <tr>
+                <td>Some pages used spacer hacks or commented filter bars.</td>
+                <td>Spacer hacks and stale commented filter UI are removed.</td>
+                <td>Header height follows real content instead of invisible controls.</td>
+              </tr>
+              <tr>
+                <td>The list-page generator emitted the older pattern.</td>
+                <td>The generator emits <code>actions</code> and <code>controls</code>.</td>
+                <td>Future generated list pages start from the consolidated approach.</td>
+              </tr>
+            </tbody>
+          </table>
+          <div style="margin-top: 26px">
+            <span class="badge">Checklists</span>
+            <span class="badge">Employees</span>
+            <span class="badge">Posts</span>
+            <span class="badge">Tags</span>
+            <span class="badge">Clients</span>
+            <span class="badge">Orders</span>
+            <span class="badge">Supervisory Log</span>
+            <span class="badge">Library Hattings</span>
+            <span class="badge">Library Packs</span>
+            <span class="badge">Library Tags</span>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>Scope: core list pages and generator template</span>
+          <span>5 / 11</span>
+        </div>
+      </section>
+
+      <section class="slide" id="slide-6">
+        <div class="slide-kicker">
+          <span>Page inventory</span>
+          <span>What changed where</span>
+        </div>
+        <div class="slide-body">
+          <h2>Most pages keep behavior and change ownership of layout.</h2>
+          <table class="change-table">
+            <thead>
+              <tr>
+                <th>Area</th>
+                <th>Difference from main</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Checklists, Employees, Posts, Tags</td>
+                <td>
+                  Create actions remain in the header; search and segmented controls move into
+                  <code>controls</code>.
+                </td>
+              </tr>
+              <tr>
+                <td>Clients</td>
+                <td>
+                  Create Client stays as the action; search, pod filters, and table/map toggle
+                  become header controls.
+                </td>
+              </tr>
+              <tr>
+                <td>Orders</td>
+                <td>
+                  Create Order remains the action; admin view toggle, status, priority, sort, and
+                  sort direction controls move into the header.
+                </td>
+              </tr>
+              <tr>
+                <td>Supervisory Log</td>
+                <td>
+                  Add Entry remains the action; search, category, and event-type filters move into
+                  the header controls row.
+                </td>
+              </tr>
+              <tr>
+                <td>Library pages</td>
+                <td>
+                  Hattings and packs move creation/search/view controls into the header. Library
+                  tags drops an invisible Create Tag spacer.
+                </td>
+              </tr>
+              <tr>
+                <td>Conditions</td>
+                <td>
+                  Condition type list now has a real <code>PageHeader</code> title/subtitle count;
+                  the index route removes an extra <code>PageContainer</code>.
+                </td>
+              </tr>
+              <tr>
+                <td>Notification Schedules</td>
+                <td>
+                  Action slot moves to <code>actions</code>; stale commented search container is
+                  removed.
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="slide-footer">
+          <span>Functional surface remains the same unless noted</span>
+          <span>6 / 11</span>
+        </div>
+      </section>
+
+      <section class="slide" id="slide-7">
+        <div class="slide-kicker">
+          <span>Flowcharts</span>
+          <span>Largest structural change</span>
+        </div>
+        <div class="slide-body">
+          <h2>Flowcharts moves from sidebar-owned creation to route-level header ownership.</h2>
+          <div class="flow-layout">
+            <div class="sidebar-sketch" aria-label="Flowcharts sidebar sketch">
+              <div class="top">Library</div>
+              <div class="item"></div>
+              <div class="item"></div>
+              <div class="item"></div>
+              <div class="item"></div>
+            </div>
+            <div class="canvas-sketch">
+              <div class="empty-state">
+                <div class="empty-icon"></div>
+                <h3>No flowchart selected</h3>
+                <p style="margin-top: 12px">
+                  The index route now has a real empty state and can call the shared create action
+                  through context.
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="three-col" style="margin-top: 20px">
+            <div class="panel clean">
+              <h3>New header</h3>
+              <p>
+                <code>FlowChartsHeader.tsx</code> owns create mode and renders the shared
+                <code>PageHeader</code>.
+              </p>
+            </div>
+            <div class="panel clean">
+              <h3>Extracted modals</h3>
+              <p>
+                Choice and manual-create dialogs move out of <code>FlowchartsComponent.tsx</code>.
+              </p>
+            </div>
+            <div class="panel clean">
+              <h3>Cleaner shell</h3>
+              <p>
+                The sidebar becomes navigation. The outlet gets a stable <code>section</code> with
+                surface background.
+              </p>
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>FlowchartsComponent diff: +23 / -179, plus 3 new component files</span>
+          <span>7 / 11</span>
+        </div>
+      </section>
+
+      <section class="slide" id="slide-8">
+        <div class="slide-kicker">
+          <span>Diff footprint</span>
+          <span>Where the code moved</span>
+        </div>
+        <div class="slide-body">
+          <h2>The churn is concentrated in page migrations and flowcharts extraction.</h2>
+          <div class="bar-chart" aria-label="Change distribution chart">
+            <div class="bar">
+              <span>Flowcharts</span>
+              <div class="bar-track"><div class="bar-fill" style="width: 100%"></div></div>
+              <span>+273/-180</span>
+            </div>
+            <div class="bar">
+              <span>PageHeader + tests</span>
+              <div class="bar-track"><div class="bar-fill" style="width: 72%"></div></div>
+              <span>+125/-14</span>
+            </div>
+            <div class="bar">
+              <span>List pages</span>
+              <div class="bar-track"><div class="bar-fill" style="width: 68%"></div></div>
+              <span>migrations</span>
+            </div>
+            <div class="bar">
+              <span>Page tests</span>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: 60%; background: var(--blue)"></div>
+              </div>
+              <span>+272</span>
+            </div>
+            <div class="bar">
+              <span>Routes/template/icons</span>
+              <div class="bar-track">
+                <div class="bar-fill" style="width: 38%; background: var(--gold)"></div>
+              </div>
+              <span>support</span>
+            </div>
+          </div>
+          <div class="file-grid">
+            <div class="file added">
+              Added: <code>CreateFlowchartChoiceModal.tsx</code>,
+              <code>CreateNewFlowchartDialog.tsx</code>, <code>FlowChartsHeader.tsx</code>,
+              <code>FlowchartsEmptyState.tsx</code>, <code>flowcharts/index.tsx</code>
+            </div>
+            <div class="file changed">
+              Changed: <code>PageHeader.tsx</code>, list pages, flowcharts routes, icons, list-page
+              generator
+            </div>
+            <div class="file tests">
+              Tests: <code>PageHeader</code>, Clients, Orders, Supervisory Log, Condition Types,
+              Tags
+            </div>
+            <div class="file changed">
+              Generated route tree updated because a new <code>/flowcharts/</code> index route
+              exists
+            </div>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>Numbers sourced from git diff --numstat main...HEAD</span>
+          <span>8 / 11</span>
+        </div>
+      </section>
+
+      <section class="slide" id="slide-9">
+        <div class="slide-kicker">
+          <span>Testing story</span>
+          <span>Coverage added around the new contract</span>
+        </div>
+        <div class="slide-body">
+          <h2>The tests pin the shared header contract and migrated pages.</h2>
+          <div class="two-col" style="margin-top: 28px">
+            <div class="panel">
+              <h3>New PageHeader assertions</h3>
+              <p>
+                Tests cover title rendering, optional subtitle, <code>actions</code>,
+                <code>rightContent</code> compatibility, action precedence, omitted empty regions,
+                and the new controls row.
+              </p>
+            </div>
+            <div class="panel">
+              <h3>Migrated page assertions</h3>
+              <p>
+                Clients, Orders, Supervisory Log, Condition Types, and Tags tests now assert that
+                headers, actions, and controls are present in the consolidated structure.
+              </p>
+            </div>
+          </div>
+          <table class="change-table">
+            <thead>
+              <tr>
+                <th>Test file</th>
+                <th>Added signal</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><code>PageHeader.test.tsx</code></td>
+                <td>Shared API behavior, backwards compatibility, and controls layout.</td>
+              </tr>
+              <tr>
+                <td>
+                  <code>ClientsComponent.test.tsx</code>, <code>OrdersBoard.test.tsx</code>,
+                  <code>SupervisoryLogPage.test.tsx</code>
+                </td>
+                <td>
+                  Header title, action buttons, controls, and absence of separate
+                  <code>SearchFieldContainer</code>.
+                </td>
+              </tr>
+              <tr>
+                <td><code>ConditionTypesList.test.tsx</code>, <code>tags.test.tsx</code></td>
+                <td>Condition count subtitles and tags header/search placement.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="slide-footer">
+          <span>This report did not run the test suite; it documents the diff content.</span>
+          <span>9 / 11</span>
+        </div>
+      </section>
+
+      <section class="slide" id="slide-10">
+        <div class="slide-kicker">
+          <span>Boundaries</span>
+          <span>What this branch does not finish</span>
+        </div>
+        <div class="slide-body">
+          <h2>The branch preserves compatibility, so some old-style callers remain.</h2>
+          <div class="bullets">
+            <div class="bullet">
+              <span>
+                <code>rightContent</code> is still supported and is still used outside the migrated
+                core list pages. That lowers migration risk and keeps unrelated pages stable.
+              </span>
+            </div>
+            <div class="bullet">
+              <span>
+                <code>SearchFieldContainer</code> is not deleted globally. It remains available for
+                pages that are out of this branch's scope or not yet converted.
+              </span>
+            </div>
+            <div class="bullet">
+              <span>
+                The generator now favors the new pattern, so future list-page scaffolds should not
+                add another separate filter bar by default.
+              </span>
+            </div>
+          </div>
+          <div class="callout">
+            <p>
+              Net effect: this branch changes the preferred page-header architecture without forcing
+              an all-at-once migration of every existing header consumer.
+            </p>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>Remaining old callers are a deliberate compatibility boundary</span>
+          <span>10 / 11</span>
+        </div>
+      </section>
+
+      <section class="slide" id="slide-11">
+        <div class="slide-kicker">
+          <span>Final readout</span>
+          <span>Review framing</span>
+        </div>
+        <div class="slide-body">
+          <h2>
+            Compared with <code>main</code>, this branch makes page headers a real layout primitive.
+          </h2>
+          <div class="three-col" style="margin-top: 30px">
+            <div class="panel">
+              <h3>UX difference</h3>
+              <p>
+                List pages present title, primary action, and filters as one coherent page command
+                area.
+              </p>
+            </div>
+            <div class="panel">
+              <h3>Code difference</h3>
+              <p>
+                Repeated local header/filter wiring moves into one shared component API and
+                generator pattern.
+              </p>
+            </div>
+            <div class="panel">
+              <h3>Architecture difference</h3>
+              <p>
+                Flowcharts separates creation orchestration from sidebar navigation and route
+                content.
+              </p>
+            </div>
+          </div>
+          <div class="callout">
+            <p>
+              The branch is mostly a consolidation and extraction pass, not a feature rewrite. The
+              risk to watch is responsive layout parity on the migrated headers, especially pages
+              with dense controls like Orders, Clients, and Library Packs.
+            </p>
+          </div>
+        </div>
+        <div class="slide-footer">
+          <span>Open locally: doc/page-header-consolidation-report.html</span>
+          <span>11 / 11</span>
+        </div>
+      </section>
+    </main>
+
+    <script>
+      async function loadPrettierFormatter() {
+        try {
+          const [prettierModule, typescriptPlugin, estreePlugin] = await Promise.all([
+            import('https://unpkg.com/prettier@3.5.3/standalone.mjs'),
+            import('https://unpkg.com/prettier@3.5.3/plugins/typescript.mjs'),
+            import('https://unpkg.com/prettier@3.5.3/plugins/estree.mjs')
+          ]);
+
+          return {
+            format: prettierModule.format,
+            plugins: [typescriptPlugin, estreePlugin]
+          };
+        } catch (_error) {
+          return null;
+        }
+      }
+
+      function fallbackFormatTypescript(source) {
+        return source
+          .replace('({ ', '({\n  ')
+          .replace(' }: { ', '\n}: {\n  ')
+          .replace(/; /g, ';\n  ')
+          .replace(/, /g, ',\n  ')
+          .replace(/\n  \}\)/g, '\n})')
+          .replace(/\n  $/, '');
+      }
+
+      function escapeHtml(value) {
+        return value
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#039;');
+      }
+
+      function highlightCode(value) {
+        return escapeHtml(value)
+          .replace(
+            /\b(export|function|type|const|let|return|React)\b/g,
+            '<span class="token-keyword">$1</span>'
+          )
+          .replace(/\b(PageHeader|ReactNode)\b/g, '<span class="token-type">$1</span>')
+          .replace(
+            /\b(title|subtitle|rightContent|actions|controls)\b/g,
+            '<span class="token-prop">$1</span>'
+          )
+          .replace(/([{}()[\]:;,?])/g, '<span class="token-punctuation">$1</span>');
+      }
+
+      async function formatCodeBlocks() {
+        const formatter = await loadPrettierFormatter();
+        const blocks = Array.from(document.querySelectorAll('code[data-format]'));
+
+        await Promise.all(
+          blocks.map(async (block) => {
+            const source = block.textContent.trim();
+            let formatted = fallbackFormatTypescript(source);
+
+            if (formatter) {
+              formatted = await formatter.format(source, {
+                parser: block.dataset.format,
+                plugins: formatter.plugins,
+                printWidth: 64,
+                semi: true,
+                singleQuote: true,
+                trailingComma: 'none'
+              });
+            }
+
+            block.innerHTML = highlightCode(formatted.trimEnd());
+          })
+        );
+      }
+
+      const deck = document.querySelector('#deck');
+      const slides = Array.from(document.querySelectorAll('.slide'));
+      const nav = document.querySelector('.nav');
+      let activeIndex = 0;
+
+      function goToSlide(index) {
+        const nextIndex = Math.max(0, Math.min(slides.length - 1, index));
+        slides[nextIndex].scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+
+      function setActive(index) {
+        activeIndex = index;
+        Array.from(nav.children).forEach((button, buttonIndex) => {
+          button.classList.toggle('active', buttonIndex === index);
+          button.setAttribute('aria-current', buttonIndex === index ? 'true' : 'false');
+        });
+      }
+
+      slides.forEach((slide, index) => {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.setAttribute('aria-label', `Go to slide ${index + 1}`);
+        button.addEventListener('click', () => goToSlide(index));
+        nav.appendChild(button);
+      });
+
+      const observer = new IntersectionObserver(
+        (entries) => {
+          const visible = entries
+            .filter((entry) => entry.isIntersecting)
+            .sort((a, b) => b.intersectionRatio - a.intersectionRatio)[0];
+          if (!visible) return;
+          setActive(slides.indexOf(visible.target));
+        },
+        { root: deck, threshold: [0.5, 0.75] }
+      );
+
+      slides.forEach((slide) => observer.observe(slide));
+      document
+        .querySelector('[data-prev]')
+        .addEventListener('click', () => goToSlide(activeIndex - 1));
+      document
+        .querySelector('[data-next]')
+        .addEventListener('click', () => goToSlide(activeIndex + 1));
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key === 'ArrowDown' || event.key === 'PageDown' || event.key === ' ') {
+          event.preventDefault();
+          goToSlide(activeIndex + 1);
+        }
+        if (event.key === 'ArrowUp' || event.key === 'PageUp') {
+          event.preventDefault();
+          goToSlide(activeIndex - 1);
+        }
+        if (event.key === 'Home') {
+          event.preventDefault();
+          goToSlide(0);
+        }
+        if (event.key === 'End') {
+          event.preventDefault();
+          goToSlide(slides.length - 1);
+        }
+      });
+
+      setActive(0);
+      void formatCodeBlocks();
+    </script>
+  </body>
+</html>

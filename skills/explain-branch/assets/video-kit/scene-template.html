@@ -1,0 +1,74 @@
+<!--
+  explain-branch scene template. Copy to compositions/sN.html, rename every "sN".
+  House style: references/house-style.md. HyperFrames contract: the hyperframes skill.
+  Timed elements: .clip + data-start + data-duration (scene-local seconds).
+  Animate children inside .layer.clip wrappers, never the .clip itself.
+  A later fromTo on a property an earlier tween set needs immediateRender:false.
+  Claims shown in this scene: <!- - claims: c1 c2 - -> beside the element (no spaces in the dashes).
+-->
+<template>
+  <style>
+    #root { position: absolute; inset: 0; background: #f3f4f6; font-family: Inter, sans-serif; color: #101828; overflow: hidden; }
+    .hl { position: absolute; left: 192px; top: 110px; font-size: 60px; font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; white-space: nowrap; }
+    .hl .w { display: inline-block; margin-right: 0.24em; }
+    .acc { color: #155dfc; }
+    .layer { position: absolute; inset: 0; }
+    .card { position: absolute; background: #fff; border: 1px solid #d1d5dc; border-radius: 14px; box-shadow: 0 10px 30px rgba(16, 24, 40, 0.1); overflow: hidden; }
+    .band { background: #101828; color: #fff; font-family: "IBM Plex Mono", monospace; font-weight: 500; font-size: 28px; padding: 10px 24px; }
+    .mono { font-family: "IBM Plex Mono", monospace; font-weight: 500; }
+    .body { color: #4a5565; font-size: 30px; font-weight: 500; }
+    .muted { color: #6a7282; }
+    .shot { position: absolute; border-radius: 14px; border: 1px solid #d1d5dc; box-shadow: 0 10px 30px rgba(16, 24, 40, 0.1); overflow: hidden; background: #fff; }
+    .shot img { display: block; width: 100%; height: auto; }
+    .carrier { position: absolute; background: #fff; border: 3px solid #155dfc; border-radius: 14px; box-shadow: 0 14px 34px rgba(21, 93, 252, 0.18); padding: 14px 20px; font-size: 28px; }
+
+    #sN-shot { left: 192px; top: 250px; width: 1100px; }
+  </style>
+  <div id="root" data-composition-id="sN" data-width="1920" data-height="1080">
+    <h2 id="sN-h1" class="hl clip" data-start="0" data-duration="4" data-track-index="1">First headline with one <span class="acc">accent</span> word</h2>
+    <h2 id="sN-h2" class="hl clip" data-start="3.9" data-duration="4.1" data-track-index="1">Second headline</h2>
+
+    <div id="sN-l-shot" class="layer clip" data-start="0" data-duration="8" data-track-index="2">
+      <div id="sN-stage" class="layer">
+        <!-- claims: c1 -->
+        <div id="sN-shot" class="shot"><img src="assets/shots/after/01-example.png" alt="" /></div>
+      </div>
+    </div>
+  </div>
+  <script>
+    (function () {
+      // split a headline into word spans for the blur swap
+      function split(id) {
+        const el = document.getElementById(id);
+        [...el.childNodes].forEach((n) => {
+          if (n.nodeType === 3) {
+            const frag = document.createDocumentFragment();
+            n.textContent.split(/\s+/).filter(Boolean).forEach((w) => {
+              const s = document.createElement("span");
+              s.className = "w";
+              s.textContent = w;
+              frag.appendChild(s);
+            });
+            n.replaceWith(frag);
+          } else if (n.nodeType === 1) n.classList.add("w");
+        });
+        return "#" + id + " .w";
+      }
+      const tl = gsap.timeline({ paused: true });
+      const hin = (id, t) => tl.fromTo(split(id), { opacity: 0, filter: "blur(6px)" }, { opacity: 1, filter: "blur(0px)", duration: 0.13, stagger: 0.067, ease: "power2.out" }, t);
+      const hout = (id, t) => tl.fromTo("#" + id + " .w", { opacity: 1, filter: "blur(0px)" }, { opacity: 0, filter: "blur(8px)", duration: 0.18, stagger: 0.02, ease: "power3.in", immediateRender: false }, t);
+
+      hin("sN-h1", 0.1); hout("sN-h1", 3.7);
+      hin("sN-h2", 3.95); hout("sN-h2", 7.6);
+
+      // enter: expo.out 0.6-0.9 s
+      tl.fromTo("#sN-shot", { opacity: 0, x: 60, filter: "blur(8px)" }, { opacity: 1, x: 0, filter: "blur(0px)", duration: 0.8, ease: "expo.out" }, 0.4);
+      // camera push: power2.inOut on the stage wrapper
+      tl.fromTo("#sN-stage", { scale: 1, transformOrigin: "30% 50%" }, { scale: 1.25, duration: 1.1, ease: "power2.inOut" }, 4);
+      // exit: power3.in 0.35-0.45 s
+      tl.fromTo("#sN-stage", { x: 0 }, { x: -80, opacity: 0, duration: 0.4, ease: "power3.in", immediateRender: false }, 7.55);
+
+      window.__timelines["sN"] = tl;
+    })();
+  </script>
+</template>

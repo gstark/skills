@@ -1,0 +1,107 @@
+/* explain-branch house style. Inline this whole file into each HTML explainer's <style>. */
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=IBM+Plex+Mono:wght@500&display=swap");
+
+:root {
+  --ground: #f3f4f6;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --border: #d1d5dc;
+  --rule: #e5e7eb;
+  --ink: #101828;
+  --body: #4a5565;
+  --muted: #6a7282;
+  --accent: #155dfc;
+  --accent-soft: #dbeafe;
+  --done: #00a63e;
+  --struck: #e7000b;
+  --radius: 14px;
+  --shadow: 0 10px 30px rgba(16, 24, 40, 0.1);
+  --sans: Inter, ui-sans-serif, system-ui, sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { scroll-behavior: smooth; }
+body { background: var(--ground); color: var(--ink); font: 500 18px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); text-decoration: none; }
+a:hover { text-decoration: underline; }
+code, .mono { font-family: var(--mono); font-weight: 500; font-size: 0.92em; }
+.muted { color: var(--muted); }
+.body-c { color: var(--body); }
+.acc { color: var(--accent); }
+
+/* headings */
+.kicker { font: 500 14px/1 var(--mono); color: var(--muted); letter-spacing: 0.02em; margin-bottom: 18px; }
+h1, .h1 { font-size: clamp(40px, 5.2vw, 72px); font-weight: 700; letter-spacing: -0.03em; line-height: 1.05; }
+h2, .h2 { font-size: clamp(32px, 4.4vw, 60px); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
+h3, .h3 { font-size: 24px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.25; }
+.lede { font-size: clamp(18px, 1.6vw, 22px); color: var(--body); max-width: 60ch; margin-top: 18px; }
+
+/* surfaces */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow); overflow: hidden; }
+.card > .pad { padding: 24px 28px; }
+.band { background: var(--ink); color: #fff; font: 500 15px/1 var(--mono); padding: 12px 18px; }
+.inset { background: var(--surface-2); border: 1px solid var(--rule); border-radius: 12px; padding: 18px 20px; }
+.skel { height: 12px; border-radius: 6px; background: var(--rule); margin: 10px 0; }
+.shot { display: block; width: 100%; height: auto; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--surface); }
+.mock-note { font: 500 12px/1 var(--mono); color: var(--muted); margin-top: 8px; }
+
+/* layout */
+.grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; }
+.grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.stack > * + * { margin-top: 16px; }
+@media (max-width: 900px) { .grid-2, .grid-3 { grid-template-columns: 1fr; } }
+
+/* status marks */
+.status { display: inline-flex; align-items: center; gap: 8px; font: 500 13px/1 var(--mono); color: var(--body); }
+.status::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+.status.live::before { background: var(--done); }
+.status.flagged::before { background: transparent; border: 2px solid var(--accent); }
+.status.planned::before { background: transparent; border: 2px dashed var(--muted); }
+.tick { color: var(--done); }
+.strike { text-decoration: line-through; text-decoration-color: var(--struck); text-decoration-thickness: 3px; }
+
+/* before / after */
+.ba { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+.ba figcaption { font: 500 13px/1 var(--mono); color: var(--muted); margin-bottom: 10px; }
+.ba .after figcaption { color: var(--accent); }
+@media (max-width: 900px) { .ba { grid-template-columns: 1fr; } }
+
+/* tables */
+table.t { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; overflow: hidden; font-size: 15px; }
+table.t th { background: var(--surface-2); color: var(--body); font-weight: 500; text-align: left; padding: 10px 16px; border-bottom: 1px solid var(--rule); }
+table.t td { padding: 10px 16px; border-bottom: 1px solid var(--rule); vertical-align: top; }
+table.t tr:last-child td { border-bottom: 0; }
+
+/* code */
+pre.code { background: var(--ink); color: #e5e7eb; border-radius: 12px; padding: 18px 20px; font: 500 14px/1.6 var(--mono); overflow-x: auto; }
+pre.code .k { color: #93c5fd; } pre.code .s { color: #86efac; } pre.code .c { color: #9ca3af; } pre.code .add { background: rgba(0, 166, 62, 0.18); display: block; } pre.code .del { background: rgba(231, 0, 11, 0.18); display: block; }
+.file-ref { font: 500 13px/1 var(--mono); color: var(--muted); }
+
+/* video hero */
+.hero-video { width: 100%; aspect-ratio: 16 / 9; display: block; border-radius: var(--radius); border: 1px solid var(--border); box-shadow: var(--shadow); background: var(--surface); }
+
+/* deck: vertical scroll-snap slides */
+.deck { height: 100vh; overflow-y: auto; scroll-snap-type: y mandatory; }
+.slide { min-height: 100vh; scroll-snap-align: start; padding: clamp(32px, 6vh, 72px) clamp(24px, 8vw, 160px); display: flex; flex-direction: column; justify-content: center; position: relative; }
+.slide-foot { position: absolute; left: clamp(24px, 8vw, 160px); right: clamp(24px, 8vw, 160px); bottom: 24px; display: flex; justify-content: space-between; font: 500 12px/1 var(--mono); color: var(--muted); }
+.dots { position: fixed; right: 22px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 10px; z-index: 10; }
+.dots a { width: 9px; height: 9px; border-radius: 50%; background: var(--border); display: block; }
+.dots a.on { background: var(--accent); }
+.controls { position: fixed; right: 22px; bottom: 22px; display: flex; gap: 8px; z-index: 10; }
+.controls button { font: 500 13px/1 var(--mono); background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; cursor: pointer; }
+.controls button:hover { border-color: var(--accent); color: var(--accent); }
+/* phones: scrolling is the navigation; fixed controls would cover text on tall slides */
+@media (max-width: 700px) { .dots, .controls { display: none; } .deck { scroll-snap-type: y proximity; } .slide { padding-bottom: 56px; } }
+
+/* entrance animation hooks: deck.js adds .in when a slide is shown */
+[data-anim] { opacity: 0; transform: translateX(24px); transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.7s cubic-bezier(0.16, 1, 0.3, 1); transition-delay: calc(var(--i, 0) * 60ms); }
+.in [data-anim] { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) { [data-anim] { opacity: 1; transform: none; transition: none; } }
+
+@media print {
+  .deck { height: auto; overflow: visible; scroll-snap-type: none; }
+  .slide { min-height: auto; page-break-after: always; }
+  .dots, .controls { display: none; }
+  [data-anim] { opacity: 1; transform: none; }
+}

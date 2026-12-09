@@ -1,0 +1,25 @@
+# Security-only RuboCop pass for rails-security-audit/scan-code.sh.
+# Runs instead of the app's own config, so style cops and app plugins stay out.
+plugins:
+  - rubocop-rails
+
+AllCops:
+  DisabledByDefault: true
+  NewCops: disable
+  SuggestExtensions: false
+  Exclude:
+    - "vendor/**/*"
+    - "**/node_modules/**/*"
+    - "tmp/**/*"
+    - "log/**/*"
+    - "coverage/**/*"
+    - ".worktrees/**/*"
+    - "db/schema.rb"
+
+# eval, open, Marshal.load, YAML.load, JSON.load, IO.read with a pipe, ...
+Security:
+  Enabled: true
+
+# html_safe, raw, safe_concat
+Rails/OutputSafety:
+  Enabled: true
