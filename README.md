@@ -15,7 +15,9 @@ This collection merges the user-level skills of these machines (2026-12-08):
 These are not in the collection:
 
 - Plugin caches, app built-ins, and the skills that claude.ai syncs.
-- Skills inside project repositories.
+- Skills inside project repositories, except `implement-slip`. The autoweb and
+  dds-success-v1 repos each had their own copy. The version here is the newest
+  (autoweb) copy, made general: it reads the project rules from `AGENTS.md`.
 
 ## How the collection was de-duplicated
 
@@ -67,6 +69,7 @@ ln -s ~/dev/personal/skills/skills/tdd ~/.agents/skills/tdd
 | [`git-diff-presentation-report`](skills/git-diff-presentation-report/SKILL.md) | Generate a polished single-file HTML slide report that explains a git commit, current branch versus another ref, or two arbitrary refs. |
 | [`git-guardrails-claude-code`](skills/git-guardrails-claude-code/SKILL.md) | Set up Claude Code hooks to block dangerous git commands (push, reset --hard, clean, branch -D, etc.) before they execute. |
 | [`implement-issue`](skills/implement-issue/SKILL.md) | Implement an issue end to end without supervision. |
+| [`implement-slip`](skills/implement-slip/SKILL.md) | Coordinate one slip task from brief to commit, or the children of a parent task one at a time. |
 | [`land-worktree`](skills/land-worktree/SKILL.md) | Commit the work in the current git worktree, merge its branch into main, push main, then remove the worktree and delete the branch. |
 | [`leave-comments`](skills/leave-comments/SKILL.md) | Use whenever leaving comments on GitHub or in a slip. |
 | [`modernize`](skills/modernize/SKILL.md) | For getting old prs/slips up to date. |
