@@ -8,6 +8,7 @@ interface TopBarProps {
   theme: ThemeMode;
   isFullscreen: boolean;
   onSelectStep: (idx: number) => void;
+  onRequestWrapUp: () => void;
   onOpenDecisions: () => void;
   onToggleTheme: () => void;
   onToggleFullscreen: () => void;
@@ -27,6 +28,7 @@ export function TopBar({
   theme,
   isFullscreen,
   onSelectStep,
+  onRequestWrapUp,
   onOpenDecisions,
   onToggleTheme,
   onToggleFullscreen,
@@ -75,10 +77,23 @@ export function TopBar({
           </>
         )}
         {server?.phase === "summary" && <span className="round-label">Final Review</span>}
+        {server?.phase === "output_select" && <span className="round-label">Choose Output</span>}
+        {server?.phase === "deliverable" && <span className="round-label">Reports Ready</span>}
         {server?.phase === "complete" && <span className="round-label">Confirmed</span>}
       </div>
 
       <div className="topbar-right">
+        {server?.phase === "round" && (
+          <button
+            type="button"
+            className="icon-btn wrap-up-btn"
+            title="Answered enough questions — move to the final output step"
+            onClick={onRequestWrapUp}
+          >
+            <span>Wrap up →</span>
+          </button>
+        )}
+
         <button type="button" className="icon-btn" onClick={onOpenDecisions}>
           <span>Decisions</span>
           <span className="count-badge">{decisionsCount}</span>

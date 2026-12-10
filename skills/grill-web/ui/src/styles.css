@@ -269,6 +269,19 @@ textarea:focus-visible {
   background: var(--option-hover-bg);
 }
 
+.icon-btn.wrap-up-btn {
+  border-color: var(--done-border);
+  background: var(--done-tint);
+  color: var(--done-text);
+  font-weight: 600;
+}
+
+.icon-btn.wrap-up-btn:hover {
+  border-color: var(--done-text);
+  background: var(--done-fill);
+  color: #ffffff;
+}
+
 .icon-btn .count-badge {
   background: var(--bg);
   color: var(--ink);
@@ -852,6 +865,224 @@ textarea:focus-visible {
 .toast.show {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
+}
+
+/* Wrap-up confirmation modal */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: var(--backdrop);
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.modal-card {
+  width: 100%;
+  max-width: 620px;
+  background: var(--surface);
+  border: 1.5px solid var(--control-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+  padding: 36px 40px;
+  animation: cardEnter 0.14s ease-out;
+}
+
+.modal-title {
+  font-size: clamp(26px, 2.6vw, 34px);
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  margin-bottom: 14px;
+}
+
+.modal-body {
+  font-size: 19px;
+  line-height: 1.55;
+  color: var(--body);
+  margin-bottom: 28px;
+}
+
+.modal-actions {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+/* Deliverable View */
+.deliver-card {
+  max-width: 1180px;
+}
+
+.download-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+.download-link {
+  text-decoration: none;
+}
+
+.package-note {
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--muted);
+  margin-bottom: 24px;
+}
+
+.package-note code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--ink);
+}
+
+.report-tabs {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1.5px solid var(--border);
+  padding-bottom: 14px;
+  margin-bottom: 22px;
+}
+
+.report-tab {
+  height: 46px;
+  padding: 0 20px;
+  border-radius: 12px;
+  border: 1.5px solid var(--control-border);
+  background: var(--option-bg);
+  color: var(--body);
+  font-family: var(--font-sans);
+  font-size: 17px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.report-tab:hover {
+  border-color: var(--control-border-hover);
+  color: var(--ink);
+}
+
+.report-tab.active {
+  border-color: var(--accent-fill);
+  background: var(--accent-fill);
+  color: #ffffff;
+}
+
+.tab-copy-btn {
+  margin-left: auto;
+}
+
+.report-preview {
+  background: var(--surface-subtle);
+  border: 1.5px solid var(--border);
+  border-radius: 16px;
+  padding: 28px 34px;
+  max-height: 52vh;
+  overflow-y: auto;
+}
+
+.doc-markdown {
+  font-size: 18px;
+  line-height: 1.65;
+  color: var(--body);
+}
+
+.doc-markdown h1 {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 0 0 14px;
+  letter-spacing: -0.02em;
+}
+
+.doc-markdown h2 {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  margin: 26px 0 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--border);
+}
+
+.doc-markdown h3 {
+  font-size: 19px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 20px 0 8px;
+}
+
+.doc-markdown h4 {
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--ink);
+  margin: 16px 0 6px;
+}
+
+.doc-markdown p {
+  margin: 0 0 14px;
+}
+
+.doc-markdown ul,
+.doc-markdown ol {
+  margin: 0 0 16px 26px;
+}
+
+.doc-markdown li {
+  margin: 6px 0;
+}
+
+.doc-markdown code {
+  font-family: var(--font-mono);
+  font-size: 0.88em;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--ink);
+}
+
+.doc-pre {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 16px 20px;
+  margin: 16px 0;
+  overflow-x: auto;
+  font-size: 15px;
+  line-height: 1.55;
+}
+
+.doc-pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+}
+
+.doc-quote {
+  border-left: 3px solid var(--accent-border);
+  padding-left: 16px;
+  margin: 16px 0;
+  color: var(--muted);
+}
+
+.doc-hr {
+  border: 0;
+  border-top: 1px solid var(--border);
+  margin: 24px 0;
 }
 
 @media (max-width: 760px) {

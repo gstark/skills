@@ -64,3 +64,137 @@ export function BodyMarkdown({ text }: { text: string }) {
     </div>
   );
 }
+
+/** Richer document Markdown renderer for Human Report & Agent Handoff previews */
+export function DocumentMarkdown({ text }: { text: string }) {
+  const lines = text.replace(/\r\n/g, "\n").split("\n");
+  const nodes: React.ReactNode[] = [];
+  let key = 0;
+  let i = 0;
+
+  while (i < lines.length) {
+    const line = lines[i];
+    const trimmed = line.trim();
+
+    if (!trimmed) {
+      i++;
+      continue;
+    }
+
+    // Fenced code block
+    if (trimmed.startsWith("```")) {
+      const codeLines: string[] = [];
+      i++;
+      while (i < lines.length && !lines[i].trim().startsWith("```")) {
+        codeLines.push(lines[i]);
+        i++;
+      }
+      if (i < lines.length) i++;
+      nodes.push(
+        <pre key={key++} className="doc-pre">
+          <code>{codeLines.join("\n")}</code>
+        </pre>
+      );
+      continue;
+    }
+
+    // Horizontal rule
+    if (/^---+$/.test(trimmed)) {
+      nodes.push(<hr key={key++} className="doc-hr" />);
+      i++;
+      continue;
+    }
+
+    // Headings
+    const hMatch = trimmed.match(/^(#{1,4})\s+(.+)$/);
+    if (hMatch) {
+      const level = hMatch[1].length;
+      const content = renderInline(hMatch[2]);
+      if (level === 1) nodes.push(<h1 key={key++}>{content}</h1>);
+      else if (level === 2) nodes.push(<h2 key={key++}>{content}</h2>);
+      else if (level === 3) nodes.push(<h3 key={key++}>{content}</h3>);
+      else nodes.push(<h4 key={key++}>{content}</h4>);
+      i++;
+      continue;
+    }
+
+    // Blockquote
+    if (trimmed.startsWith("> ")) {
+      const quoteLines: string[] = [];
+      while (i < lines.length && lines[i].trim().startsWith("> ")) {
+        quoteLines.push(lines[i].trim().slice(2));
+        i++;
+      }
+      nodes.push(
+        <blockquote key={key++} className="doc-quote">
+          {quoteLines.map((ql, qi) => (
+            <p key={qi}>{renderInline(ql)}</p>
+          ))}
+        </blockquote>
+      );
+      continue;
+    }
+
+    // Unordered list
+    if (/^\s*[-*]\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\s*[-*]\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*[-*]\s+/, ""));
+        i++;
+      }
+      nodes.push(
+        <ul key={key++}>
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInline(item)}</li>
+          ))}
+        </ul>
+      );
+      continue;
+    }
+
+    // Ordered list
+    if (/^\s*\d+\.\s+/.test(line)) {
+      const items: string[] = [];
+      while (i < lines.length && /^\s*\d+\.\s+/.test(lines[i])) {
+        items.push(lines[i].replace(/^\s*\d+\.\s+/, ""));
+        i++;
+      }
+      nodes.push(
+        <ol key={key++}>
+          {items.map((item, idx) => (
+            <li key={idx}>{renderInline(item)}</li>
+          ))}
+        </ol>
+      );
+      continue;
+    }
+
+    // Paragraph (collect consecutive plain lines)
+    const paraLines: string[] = [];
+    while (
+      i < lines.length &&
+      lines[i].trim() !== "" &&
+      !lines[i].trim().startsWith("```") &&
+      !lines[i].trim().startsWith("#") &&
+      !lines[i].trim().startsWith("> ") &&
+      !/^---+$/.test(lines[i].trim()) &&
+      !/^\s*[-*]\s+/.test(lines[i]) &&
+      !/^\s*\d+\.\s+/.test(lines[i])
+    ) {
+      paraLines.push(lines[i].trim());
+      i++;
+    }
+    nodes.push(
+      <p key={key++}>
+        {paraLines.map((pl, pi) => (
+          <React.Fragment key={pi}>
+            {pi > 0 && " "}
+            {renderInline(pl)}
+          </React.Fragment>
+        ))}
+      </p>
+    );
+  }
+
+  return <div className="doc-markdown">{nodes}</div>;
+}

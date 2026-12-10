@@ -32,6 +32,7 @@ export interface FormattedAnswer {
 }
 
 export interface HistoryRecord {
+  action?: "answers" | "wrap_up";
   round: number;
   questions: Question[];
   answers: FormattedAnswer[];
@@ -64,7 +65,37 @@ export interface SummaryData {
   createdAt: string;
 }
 
-export type ServerPhase = "waiting" | "round" | "thinking" | "summary" | "complete";
+export interface OutputOptionsData {
+  heading: string;
+  body: string;
+  multi: boolean;
+  suggestions: QuestionOption[];
+  placeholder: string;
+  createdAt: string;
+}
+
+export interface OutputDraft {
+  selected: string[];
+  prompt: string;
+}
+
+export interface DeliverableData {
+  title: string;
+  summary: string;
+  filenameSlug: string;
+  humanReport: string;
+  agentReport: string;
+  createdAt: string;
+}
+
+export type ServerPhase =
+  | "waiting"
+  | "round"
+  | "thinking"
+  | "summary"
+  | "output_select"
+  | "deliverable"
+  | "complete";
 
 export interface ServerState {
   sessionId: string;
@@ -73,6 +104,9 @@ export interface ServerState {
   statusMessage: string;
   currentRound: RoundData | null;
   summary: SummaryData | null;
+  outputOptions: OutputOptionsData | null;
+  outputDraft?: OutputDraft;
+  deliverable: DeliverableData | null;
   history: HistoryRecord[];
   decisions: DecisionRecord[];
   drafts?: DraftMap;

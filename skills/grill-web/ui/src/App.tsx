@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { DecisionsDrawer } from "./components/DecisionsDrawer";
+import { DeliverView } from "./components/DeliverView";
+import { OutputOptionsView } from "./components/OutputOptionsView";
 import { RoundView } from "./components/RoundView";
 import { ThinkingView, WaitingView } from "./components/StatusViews";
 import { SummaryView } from "./components/SummaryView";
 import { TopBar } from "./components/TopBar";
-import type { DraftMap, Question, ServerState, ThemeMode } from "./types";
+import type { DraftMap, OutputDraft, Question, ServerState, ThemeMode } from "./types";
 
 const THEME_KEY = "grill-web-theme";
 const DRAFT_PREFIX = "grill-web-draft:";
@@ -13,6 +15,7 @@ interface StoredDraft {
   drafts: DraftMap;
   activeIndex: number;
   reviseText: string;
+  outputDraft: OutputDraft;
   updatedAt: number;
 }
 
@@ -32,6 +35,9 @@ function getDraftStorageKey(srv: ServerState): string | null {
   }
   if (srv.phase === "summary" && srv.summary) {
     return `${DRAFT_PREFIX}${srv.sessionId}:summary:${srv.summary.createdAt}`;
+  }
+  if (srv.phase === "output_select" && srv.outputOptions) {
+    return `${DRAFT_PREFIX}${srv.sessionId}:output:${srv.outputOptions.createdAt}`;
   }
   return null;
 }
@@ -75,6 +81,8 @@ function isQuestionAnswered(q: Question, drafts: DraftMap): boolean {
   return d.selected.length > 0 || d.text.trim().length > 0;
 }
 
+const EMPTY_OUTPUT_DRAFT: OutputDraft = { selected: [], prompt: "" };
+
 export function App() {
   const [server, setServer] = useState<ServerState | null>(null);
   const [connected, setConnected] = useState(true);
@@ -82,8 +90,10 @@ export function App() {
   const [drafts, setDrafts] = useState<DraftMap>({});
   const [reviseText, setReviseText] = useState("");
   const [showReviseBox, setShowReviseBox] = useState(false);
+  const [outputDraft, setOutputDraft] = useState<OutputDraft>(EMPTY_OUTPUT_DRAFT);
   const [submitting, setSubmitting] = useState(false);
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [wrapUpModalOpen, setWrapUpModalOpen] = useState(false);
   const [theme, setTheme] = useState<ThemeMode>(getInitialTheme);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
@@ -94,6 +104,7 @@ export function App() {
   const latestDraftsRef = useRef<DraftMap>({});
   const latestActiveIndexRef = useRef<number>(0);
   const latestReviseTextRef = useRef<string>("");
+  const latestOutputDraftRef = useRef<OutputDraft>(EMPTY_OUTPUT_DRAFT);
   const syncTimerRef = useRef<number | null>(null);
   const toastTimerRef = useRef<number | null>(null);
 
@@ -101,6 +112,7 @@ export function App() {
   latestDraftsRef.current = drafts;
   latestActiveIndexRef.current = activeIndex;
   latestReviseTextRef.current = reviseText;
+  latestOutputDraftRef.current = outputDraft;
 
   const showToast = useCallback((msg: string) => {
     setToast(msg);
@@ -127,6 +139,13 @@ export function App() {
         reviseText: latestReviseTextRef.current,
         updatedAt: draftTimestampRef.current || Date.now(),
       };
+    } else if (srv.phase === "output_select") {
+      payload = {
+        phase: "output_select",
+        selected: latestOutputDraftRef.current.selected,
+        prompt: latestOutputDraftRef.current.prompt,
+        updatedAt: draftTimestampRef.current || Date.now(),
+      };
     }
     if (!payload) return;
 
@@ -145,12 +164,17 @@ export function App() {
       body: json,
       keepalive: true,
     }).catch(() => {
-      // Safe to ignore; localStorage already holds the draft and we'll re-sync on reconnect
+      // Safe to ignore; localStorage already holds the draft
     });
   }, []);
 
   const persistDraftLocallyAndQueueSync = useCallback(
-    (nextDrafts: DraftMap, nextActiveIndex: number, nextReviseText: string) => {
+    (
+      nextDrafts: DraftMap,
+      nextActiveIndex: number,
+      nextReviseText: string,
+      nextOutputDraft: OutputDraft
+    ) => {
       const srv = latestServerRef.current;
       if (!srv) return;
       const key = getDraftStorageKey(srv);
@@ -162,6 +186,7 @@ export function App() {
         drafts: nextDrafts,
         activeIndex: nextActiveIndex,
         reviseText: nextReviseText,
+        outputDraft: nextOutputDraft,
         updatedAt: now,
       });
 
@@ -176,6 +201,10 @@ export function App() {
   const applyServerState = useCallback(
     (next: ServerState) => {
       const storageKey = getDraftStorageKey(next);
+
+      if (next.phase !== "round") {
+        setWrapUpModalOpen(false);
+      }
 
       if (storageKey && storageKey !== hydratedKeyRef.current) {
         hydratedKeyRef.current = storageKey;
@@ -194,7 +223,6 @@ export function App() {
             draftTimestampRef.current = localTs;
             setDrafts(local.drafts ?? {});
             setActiveIndex(clamped);
-            // If local draft is newer than server (e.g. edited offline), push it up once connected
             if (localTs > serverTs) {
               setTimeout(() => syncDraftToServer(false), 100);
             }
@@ -211,6 +239,18 @@ export function App() {
           draftTimestampRef.current = Math.max(localTs, serverTs);
           setReviseText(restoredText);
           setShowReviseBox(restoredText.trim().length > 0);
+          setSubmitting(false);
+        } else if (next.phase === "output_select") {
+          if (local?.outputDraft && localTs >= serverTs) {
+            draftTimestampRef.current = localTs;
+            setOutputDraft(local.outputDraft);
+            if (localTs > serverTs) {
+              setTimeout(() => syncDraftToServer(false), 100);
+            }
+          } else {
+            draftTimestampRef.current = serverTs;
+            setOutputDraft(next.outputDraft ?? EMPTY_OUTPUT_DRAFT);
+          }
           setSubmitting(false);
         }
       } else if (!storageKey) {
@@ -236,7 +276,6 @@ export function App() {
     }
   }, [applyServerState]);
 
-  // Sync theme to document root
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
     try {
@@ -246,21 +285,18 @@ export function App() {
     }
   }, [theme]);
 
-  // Sync fullscreen state
   useEffect(() => {
     const onChange = () => setIsFullscreen(Boolean(document.fullscreenElement));
     document.addEventListener("fullscreenchange", onChange);
     return () => document.removeEventListener("fullscreenchange", onChange);
   }, []);
 
-  // Flush pending draft to server on page refresh / close
   useEffect(() => {
     const onPageHide = () => syncDraftToServer(true);
     window.addEventListener("pagehide", onPageHide);
     return () => window.removeEventListener("pagehide", onPageHide);
   }, [syncDraftToServer]);
 
-  // Initial HTTP fetch + SSE live subscription + online/visibility recovery
   useEffect(() => {
     fetchLatestState();
 
@@ -333,7 +369,8 @@ export function App() {
       persistDraftLocallyAndQueueSync(
         latestDraftsRef.current,
         idx,
-        latestReviseTextRef.current
+        latestReviseTextRef.current,
+        latestOutputDraftRef.current
       );
     },
     [persistDraftLocallyAndQueueSync]
@@ -358,7 +395,8 @@ export function App() {
         persistDraftLocallyAndQueueSync(
           next,
           latestActiveIndexRef.current,
-          latestReviseTextRef.current
+          latestReviseTextRef.current,
+          latestOutputDraftRef.current
         );
         return next;
       });
@@ -377,7 +415,8 @@ export function App() {
         persistDraftLocallyAndQueueSync(
           next,
           latestActiveIndexRef.current,
-          latestReviseTextRef.current
+          latestReviseTextRef.current,
+          latestOutputDraftRef.current
         );
         return next;
       });
@@ -391,8 +430,50 @@ export function App() {
       persistDraftLocallyAndQueueSync(
         latestDraftsRef.current,
         latestActiveIndexRef.current,
-        text
+        text,
+        latestOutputDraftRef.current
       );
+    },
+    [persistDraftLocallyAndQueueSync]
+  );
+
+  const handleToggleOutputSuggestion = useCallback(
+    (optId: string) => {
+      const multi = latestServerRef.current?.outputOptions?.multi !== false;
+      setOutputDraft((prev) => {
+        let nextSelected: string[];
+        if (multi) {
+          nextSelected = prev.selected.includes(optId)
+            ? prev.selected.filter((id) => id !== optId)
+            : [...prev.selected, optId];
+        } else {
+          nextSelected = prev.selected[0] === optId ? [] : [optId];
+        }
+        const next = { ...prev, selected: nextSelected };
+        persistDraftLocallyAndQueueSync(
+          latestDraftsRef.current,
+          latestActiveIndexRef.current,
+          latestReviseTextRef.current,
+          next
+        );
+        return next;
+      });
+    },
+    [persistDraftLocallyAndQueueSync]
+  );
+
+  const handleChangeOutputPrompt = useCallback(
+    (prompt: string) => {
+      setOutputDraft((prev) => {
+        const next = { ...prev, prompt };
+        persistDraftLocallyAndQueueSync(
+          latestDraftsRef.current,
+          latestActiveIndexRef.current,
+          latestReviseTextRef.current,
+          next
+        );
+        return next;
+      });
     },
     [persistDraftLocallyAndQueueSync]
   );
@@ -423,6 +504,59 @@ export function App() {
     }
   }, [server, drafts, submitting, showToast]);
 
+  const handleConfirmWrapUp = useCallback(async () => {
+    if (!server || server.phase !== "round" || !server.currentRound || submitting) return;
+    setSubmitting(true);
+    setWrapUpModalOpen(false);
+    try {
+      const res = await fetch("/api/wrap-up", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          round: server.currentRound.round,
+          answers: drafts,
+        }),
+      });
+      if (!res.ok) throw new Error("Failed to wrap up");
+      cleanupOldDrafts(null);
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Failed to wrap up");
+      setSubmitting(false);
+    }
+  }, [server, drafts, submitting, showToast]);
+
+  const handleSubmitOutputChoice = useCallback(
+    async (action: "generate" | "resume_grilling") => {
+      if (!server || server.phase !== "output_select" || submitting) return;
+      if (
+        action === "generate" &&
+        outputDraft.selected.length === 0 &&
+        outputDraft.prompt.trim().length === 0
+      ) {
+        return;
+      }
+
+      setSubmitting(true);
+      try {
+        const res = await fetch("/api/output-choice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action,
+            selected: outputDraft.selected,
+            prompt: outputDraft.prompt,
+          }),
+        });
+        if (!res.ok) throw new Error("Failed to send output selection");
+        cleanupOldDrafts(null);
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : "Failed to send output selection");
+        setSubmitting(false);
+      }
+    },
+    [server, outputDraft, submitting, showToast]
+  );
+
   const handleRespondSummary = useCallback(
     async (confirmed: boolean, feedback: string) => {
       if (submitting) return;
@@ -443,7 +577,17 @@ export function App() {
     [submitting, showToast]
   );
 
-  const handleCopyMarkdown = useCallback(() => {
+  const handleCopyText = useCallback(
+    (label: string, text: string) => {
+      navigator.clipboard?.writeText(text).then(
+        () => showToast(`Copied ${label} to clipboard`),
+        () => showToast("Clipboard copy failed — use Download instead")
+      );
+    },
+    [showToast]
+  );
+
+  const handleCopySummaryMarkdown = useCallback(() => {
     const s = server?.summary;
     if (!s) return;
     const lines = [`# ${s.heading || server.title || "Shared Understanding"}`, ""];
@@ -452,10 +596,8 @@ export function App() {
       lines.push(`- **${d.title ?? ""}**: ${d.decision || d.answer || ""}`);
       if (d.rationale || d.note) lines.push(`  - ${d.rationale || d.note}`);
     }
-    navigator.clipboard?.writeText(lines.join("\n")).then(() => {
-      showToast("Copied Markdown to clipboard");
-    });
-  }, [server, showToast]);
+    handleCopyText("Markdown", lines.join("\n"));
+  }, [server, handleCopyText]);
 
   // Global keyboard shortcuts
   useEffect(() => {
@@ -464,6 +606,10 @@ export function App() {
       const inInput = tag === "TEXTAREA" || tag === "INPUT";
 
       if (e.key === "Escape") {
+        if (wrapUpModalOpen) {
+          setWrapUpModalOpen(false);
+          return;
+        }
         if (drawerOpen) {
           setDrawerOpen(false);
           return;
@@ -473,6 +619,8 @@ export function App() {
           return;
         }
       }
+
+      if (wrapUpModalOpen) return;
 
       if ((e.metaKey || e.ctrlKey) && e.key === "Enter") {
         if (server?.phase === "round" && server.currentRound) {
@@ -486,6 +634,9 @@ export function App() {
           } else if (isQuestionAnswered(q, drafts)) {
             handleSelectStep(Math.min(idx + 1, qs.length - 1));
           }
+        } else if (server?.phase === "output_select") {
+          e.preventDefault();
+          handleSubmitOutputChoice("generate");
         }
         return;
       }
@@ -525,18 +676,29 @@ export function App() {
           return;
         }
       }
+
+      if (server?.phase === "output_select" && server.outputOptions) {
+        const num = Number(e.key);
+        if (num >= 1 && num <= server.outputOptions.suggestions.length) {
+          e.preventDefault();
+          handleToggleOutputSuggestion(server.outputOptions.suggestions[num - 1].id);
+        }
+      }
     };
 
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [
+    wrapUpModalOpen,
     drawerOpen,
     server,
     activeIndex,
     drafts,
     handleToggleOption,
+    handleToggleOutputSuggestion,
     handleSelectStep,
     handleSubmitRound,
+    handleSubmitOutputChoice,
     toggleFullscreen,
     toggleTheme,
   ]);
@@ -551,6 +713,7 @@ export function App() {
         theme={theme}
         isFullscreen={isFullscreen}
         onSelectStep={handleSelectStep}
+        onRequestWrapUp={() => setWrapUpModalOpen(true)}
         onOpenDecisions={() => setDrawerOpen(true)}
         onToggleTheme={toggleTheme}
         onToggleFullscreen={toggleFullscreen}
@@ -587,6 +750,20 @@ export function App() {
             onSubmit={handleSubmitRound}
           />
         )}
+        {server?.phase === "output_select" && server.outputOptions && (
+          <OutputOptionsView
+            data={server.outputOptions}
+            draft={outputDraft}
+            submitting={submitting}
+            onToggleSuggestion={handleToggleOutputSuggestion}
+            onChangePrompt={handleChangeOutputPrompt}
+            onGenerate={() => handleSubmitOutputChoice("generate")}
+            onResumeGrilling={() => handleSubmitOutputChoice("resume_grilling")}
+          />
+        )}
+        {server?.phase === "deliverable" && server.deliverable && (
+          <DeliverView deliverable={server.deliverable} onCopy={handleCopyText} />
+        )}
         {(server?.phase === "summary" || server?.phase === "complete") && server.summary && (
           <SummaryView
             title={server.title}
@@ -598,7 +775,7 @@ export function App() {
             onShowReviseBox={() => setShowReviseBox(true)}
             onChangeReviseText={handleChangeReviseText}
             onRespond={handleRespondSummary}
-            onCopyMarkdown={handleCopyMarkdown}
+            onCopyMarkdown={handleCopySummaryMarkdown}
           />
         )}
       </main>
@@ -608,6 +785,45 @@ export function App() {
         decisions={server?.decisions ?? []}
         onClose={() => setDrawerOpen(false)}
       />
+
+      {wrapUpModalOpen && (
+        <div
+          className="modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="wrapUpTitle"
+          onClick={() => setWrapUpModalOpen(false)}
+        >
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="eyebrow">Wrap Up</div>
+            <h2 id="wrapUpTitle" className="modal-title">
+              Ready to move to the final step?
+            </h2>
+            <p className="modal-body">
+              Any answers you&apos;ve already filled in on this round will be kept. Next, the
+              agent will suggest tailored outputs and let you download both a human-readable
+              report and an agent-ready handoff.
+            </p>
+            <div className="modal-actions">
+              <button
+                type="button"
+                className="btn-primary confirm"
+                disabled={submitting}
+                onClick={handleConfirmWrapUp}
+              >
+                Move to Final Step →
+              </button>
+              <button
+                type="button"
+                className="btn-secondary"
+                onClick={() => setWrapUpModalOpen(false)}
+              >
+                Keep Answering
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className={`toast${toast ? " show" : ""}`}>{toast ?? ""}</div>
     </div>
