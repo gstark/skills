@@ -27,7 +27,7 @@ Script path (relative to this skill directory): `scripts/grill.mjs`. Locate it f
 node <skill-dir>/scripts/grill.mjs start --title "<short session title>" --open
 ```
 
-This starts a local server (zero dependencies, auto-picked port unless `--port <n>` is passed), opens the page in the browser if possible, and prints JSON with `url` (e.g. `http://localhost:51234`). Share the URL with the user in chat so they can open and fullscreen it for their Zoom/Google Meet screen share.
+This starts a local server (zero dependencies, auto-picked port unless `--port <n>` is passed), automatically exposes it on Tailscale via `tailscale serve` whenever Tailscale is available and running (pass `--no-tailscale` to disable, or `--tailscale-port <n>` to choose a specific port), opens the page in the browser if possible, and prints JSON with `url` (the Tailscale HTTPS URL like `https://<host>.<tailnet>.ts.net:<port>` when available, otherwise `http://localhost:<port>`) plus `localUrl`. Always share `url` with the user in chat so they can open and fullscreen it (including from another device on their tailnet) for their Zoom/Google Meet screen share.
 
 Server state (current round, settled decisions, history, and in-progress browser drafts) is persisted to disk automatically. If the server ever needs to be restarted mid-session, pass `--resume` to `start` to restore the exact state without losing progress.
 
@@ -116,7 +116,7 @@ If the response JSON has `"confirmed": false`, read `"feedback"` and run another
 
 ### 5. Stop the server when finished
 
-Once confirmed (or if the user cancels), shut down the local server:
+Once confirmed (or if the user cancels), shut down the local server (this also removes its `tailscale serve` mapping automatically):
 
 ```sh
 node <skill-dir>/scripts/grill.mjs stop

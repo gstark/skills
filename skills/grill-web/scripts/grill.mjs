@@ -4,7 +4,7 @@
  * Zero external dependencies (Node 18+ built-ins only).
  *
  * Subcommands:
- *   start   [--title "..."] [--port 4321] [--session <dir>] [--state <file>] [--resume] [--open]
+ *   start   [--title "..."] [--port 4321] [--session <dir>] [--state <file>] [--resume] [--open] [--no-tailscale] [--tailscale-port <n>]
  *   ask     [--file <json>] [--session <dir>] [--timeout 0] [--no-wait]
  *   wait    [--round <n>] [--session <dir>] [--timeout 0]
  *   status  <message> [--session <dir>]
@@ -18,7 +18,7 @@ import fs from "node:fs";
 import path from "node:path";
 import os from "node:os";
 import crypto from "node:crypto";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -141,6 +141,128 @@ function httpRequest(urlStr, method = "GET", body = null, timeoutMs = 0) {
     if (payload) req.write(payload);
     req.end();
   });
+}
+
+function getApiBaseUrl(info) {
+  return info.localUrl || info.url;
+}
+
+// ---------------------------------------------------------------------------
+// Tailscale Serve helpers (best-effort; falls back cleanly to localhost)
+// ---------------------------------------------------------------------------
+
+function runTailscale(tsArgs, timeoutMs = 4000) {
+  const res = spawnSync("tailscale", tsArgs, {
+    encoding: "utf8",
+    timeout: timeoutMs,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  return {
+    ok: !res.error && res.status === 0,
+    stdout: res.stdout || "",
+    stderr: res.stderr || "",
+    error: res.error || null,
+  };
+}
+
+function getTailscaleStatus() {
+  const res = runTailscale(["status", "--json"], 2500);
+  if (!res.ok || !res.stdout.trim()) return null;
+  try {
+    const data = JSON.parse(res.stdout);
+    if (data.BackendState !== "Running") return null;
+    const rawDns = data.Self && data.Self.DNSName ? String(data.Self.DNSName) : "";
+    const dnsName = rawDns.replace(/\.$/, "");
+    if (!dnsName) return null;
+    const caps = Array.isArray(data.Self?.Capabilities) ? data.Self.Capabilities : [];
+    const capMap = data.Self?.CapMap && typeof data.Self.CapMap === "object" ? data.Self.CapMap : {};
+    const hasHttps = caps.includes("https") || Object.prototype.hasOwnProperty.call(capMap, "https");
+    return { dnsName, hasHttps };
+  } catch {
+    return null;
+  }
+}
+
+function getUsedTailscaleServePorts() {
+  const used = new Set();
+  const res = runTailscale(["serve", "status", "--json"], 2500);
+  if (!res.ok || !res.stdout.trim()) return used;
+  try {
+    const data = JSON.parse(res.stdout);
+    if (data.TCP && typeof data.TCP === "object") {
+      for (const k of Object.keys(data.TCP)) {
+        const n = Number(k);
+        if (Number.isInteger(n) && n > 0) used.add(n);
+      }
+    }
+    if (data.Web && typeof data.Web === "object") {
+      for (const hostPort of Object.keys(data.Web)) {
+        const match = hostPort.match(/:(\d+)$/);
+        if (match) used.add(Number(match[1]));
+      }
+    }
+  } catch {
+    // ignore parse errors
+  }
+  return used;
+}
+
+function pickTailscalePort(localPort, requestedPort) {
+  if (requestedPort !== undefined && requestedPort !== true) {
+    const parsed = Number(requestedPort);
+    if (Number.isInteger(parsed) && parsed > 0 && parsed <= 65535) {
+      return parsed;
+    }
+  }
+  const used = getUsedTailscaleServePorts();
+  if (!used.has(localPort)) return localPort;
+  for (let i = 0; i < 30; i++) {
+    const candidate = 20000 + crypto.randomInt(0, 40000);
+    if (!used.has(candidate)) return candidate;
+  }
+  return localPort;
+}
+
+function setupTailscaleServe(localPort, requestedPort) {
+  const ts = getTailscaleStatus();
+  if (!ts) return null;
+
+  const tsPort = pickTailscalePort(localPort, requestedPort);
+  const target = `http://127.0.0.1:${localPort}`;
+  const modes = ts.hasHttps ? ["https", "http"] : ["http", "https"];
+
+  for (const mode of modes) {
+    let res = runTailscale(
+      ["serve", "--bg", "--yes", `--${mode}=${tsPort}`, target],
+      5000
+    );
+    if (!res.ok && /flag provided but not defined: -yes/i.test(res.stderr)) {
+      res = runTailscale(
+        ["serve", "--bg", `--${mode}=${tsPort}`, target],
+        5000
+      );
+    }
+    if (res.ok) {
+      const defaultPort = mode === "https" ? 443 : 80;
+      const portSuffix = tsPort === defaultPort ? "" : `:${tsPort}`;
+      return {
+        mode,
+        port: tsPort,
+        dnsName: ts.dnsName,
+        url: `${mode}://${ts.dnsName}${portSuffix}`,
+      };
+    }
+  }
+  return null;
+}
+
+function teardownTailscaleServe(tailscale) {
+  if (!tailscale || !tailscale.mode || !tailscale.port) return;
+  try {
+    runTailscale(["serve", `--${tailscale.mode}=${tailscale.port}`, "off"], 4000);
+  } catch {
+    // Non-fatal cleanup error
+  }
 }
 
 function openBrowser(url) {
@@ -333,6 +455,34 @@ function runServer(args) {
       };
     });
   }
+
+  let tailscaleInfo = null;
+  let cleanedUp = false;
+
+  function cleanupServerResources() {
+    if (cleanedUp) return;
+    cleanedUp = true;
+    teardownTailscaleServe(tailscaleInfo);
+    try {
+      if (fs.existsSync(sessionPointer)) {
+        const current = JSON.parse(fs.readFileSync(sessionPointer, "utf8"));
+        if (current.sessionId === sessionId) {
+          fs.unlinkSync(sessionPointer);
+        }
+      }
+    } catch {
+      // ignore cleanup errors
+    }
+  }
+
+  process.on("SIGTERM", () => {
+    cleanupServerResources();
+    process.exit(0);
+  });
+  process.on("SIGINT", () => {
+    cleanupServerResources();
+    process.exit(0);
+  });
 
   const server = http.createServer(async (req, res) => {
     const url = new URL(req.url, `http://${req.headers.host || "localhost"}`);
@@ -661,18 +811,9 @@ function runServer(args) {
 
       // Shutdown server cleanly
       if (req.method === "POST" && pathname === "/api/shutdown") {
+        cleanupServerResources();
         sendJson(res, 200, { ok: true });
         setTimeout(() => {
-          try {
-            if (fs.existsSync(sessionPointer)) {
-              const current = JSON.parse(fs.readFileSync(sessionPointer, "utf8"));
-              if (current.sessionId === sessionId) {
-                fs.unlinkSync(sessionPointer);
-              }
-            }
-          } catch {
-            // ignore cleanup errors
-          }
           process.exit(0);
         }, 50);
         return;
@@ -687,10 +828,18 @@ function runServer(args) {
   server.listen(port, host, () => {
     const addr = server.address();
     const actualPort = typeof addr === "object" && addr ? addr.port : port;
-    const url = `http://localhost:${actualPort}`;
+    const localUrl = `http://localhost:${actualPort}`;
+    if (!args["no-tailscale"]) {
+      tailscaleInfo = setupTailscaleServe(actualPort, args["tailscale-port"]);
+    }
+    const url = tailscaleInfo ? tailscaleInfo.url : localUrl;
     const info = {
       sessionId,
       url,
+      localUrl,
+      ...(tailscaleInfo
+        ? { tailscaleUrl: tailscaleInfo.url, tailscale: tailscaleInfo }
+        : {}),
       host,
       port: actualPort,
       pid: process.pid,
@@ -718,11 +867,15 @@ async function cmdStart(args) {
 
   // Stop any stale session at the same pointer
   if (fs.existsSync(sessionPointer)) {
+    let prev = null;
     try {
-      const prev = JSON.parse(fs.readFileSync(sessionPointer, "utf8"));
-      await httpRequest(`${prev.url}/api/shutdown`, "POST", {}, 1000);
+      prev = JSON.parse(fs.readFileSync(sessionPointer, "utf8"));
+      await httpRequest(`${getApiBaseUrl(prev)}/api/shutdown`, "POST", {}, 5000);
     } catch {
-      // Previous server already gone
+      // Previous server already gone — clean up any lingering Tailscale mapping
+      if (prev && prev.tailscale) {
+        teardownTailscaleServe(prev.tailscale);
+      }
     }
   }
 
@@ -732,6 +885,10 @@ async function cmdStart(args) {
   if (args.host) childArgs.push("--host", String(args.host));
   if (args.state) childArgs.push("--state-file", String(args.state));
   if (args.resume) childArgs.push("--resume");
+  if (args["no-tailscale"]) childArgs.push("--no-tailscale");
+  if (args["tailscale-port"] !== undefined) {
+    childArgs.push("--tailscale-port", String(args["tailscale-port"]));
+  }
 
   const child = spawn(process.execPath, childArgs, {
     detached: true,
@@ -742,8 +899,8 @@ async function cmdStart(args) {
     let stdout = "";
     let stderr = "";
     const timer = setTimeout(() => {
-      reject(new Error(`Server failed to start within 5s. stderr: ${stderr}`));
-    }, 5000);
+      reject(new Error(`Server failed to start within 10s. stderr: ${stderr}`));
+    }, 10000);
 
     child.stdout.on("data", (chunk) => {
       stdout += chunk.toString("utf8");
@@ -782,8 +939,9 @@ async function cmdStart(args) {
 
 async function cmdAsk(args) {
   const info = readSessionInfo(args);
+  const baseUrl = getApiBaseUrl(info);
   const input = await readJsonInput(args);
-  const res = await httpRequest(`${info.url}/api/round`, "POST", input, 10000);
+  const res = await httpRequest(`${baseUrl}/api/round`, "POST", input, 10000);
 
   if (args["no-wait"]) {
     console.log(JSON.stringify(res, null, 2));
@@ -792,7 +950,7 @@ async function cmdAsk(args) {
 
   const timeoutMs = args.timeout ? Number(args.timeout) * 1000 : 0;
   const answers = await httpRequest(
-    `${info.url}/api/wait?type=round&round=${res.round}`,
+    `${baseUrl}/api/wait?type=round&round=${res.round}`,
     "GET",
     null,
     timeoutMs
@@ -802,11 +960,12 @@ async function cmdAsk(args) {
 
 async function cmdWait(args) {
   const info = readSessionInfo(args);
+  const baseUrl = getApiBaseUrl(info);
   const timeoutMs = args.timeout ? Number(args.timeout) * 1000 : 0;
   const type = args.type || "round";
   const roundQuery = args.round ? `&round=${encodeURIComponent(args.round)}` : "";
   const result = await httpRequest(
-    `${info.url}/api/wait?type=${encodeURIComponent(type)}${roundQuery}`,
+    `${baseUrl}/api/wait?type=${encodeURIComponent(type)}${roundQuery}`,
     "GET",
     null,
     timeoutMs
@@ -816,9 +975,10 @@ async function cmdWait(args) {
 
 async function cmdStatus(args) {
   const info = readSessionInfo(args);
+  const baseUrl = getApiBaseUrl(info);
   const message = args._.slice(1).join(" ") || args.message || "Working...";
   const res = await httpRequest(
-    `${info.url}/api/status`,
+    `${baseUrl}/api/status`,
     "POST",
     { message, title: args.title, phase: args.phase },
     5000
@@ -828,8 +988,9 @@ async function cmdStatus(args) {
 
 async function cmdSummary(args) {
   const info = readSessionInfo(args);
+  const baseUrl = getApiBaseUrl(info);
   const input = await readJsonInput(args);
-  const res = await httpRequest(`${info.url}/api/summary`, "POST", input, 10000);
+  const res = await httpRequest(`${baseUrl}/api/summary`, "POST", input, 10000);
 
   if (args["no-wait"]) {
     console.log(JSON.stringify(res, null, 2));
@@ -838,7 +999,7 @@ async function cmdSummary(args) {
 
   const timeoutMs = args.timeout ? Number(args.timeout) * 1000 : 0;
   const response = await httpRequest(
-    `${info.url}/api/wait?type=summary`,
+    `${baseUrl}/api/wait?type=summary`,
     "GET",
     null,
     timeoutMs
@@ -848,7 +1009,8 @@ async function cmdSummary(args) {
 
 async function cmdState(args) {
   const info = readSessionInfo(args);
-  const state = await httpRequest(`${info.url}/api/state`, "GET", null, 5000);
+  const baseUrl = getApiBaseUrl(info);
+  const state = await httpRequest(`${baseUrl}/api/state`, "GET", null, 5000);
   console.log(JSON.stringify(state, null, 2));
 }
 
@@ -860,9 +1022,12 @@ async function cmdStop(args) {
   }
   const info = JSON.parse(fs.readFileSync(pointer, "utf8"));
   try {
-    await httpRequest(`${info.url}/api/shutdown`, "POST", {}, 3000);
+    await httpRequest(`${getApiBaseUrl(info)}/api/shutdown`, "POST", {}, 6000);
   } catch {
-    // Fallback: remove pointer if process already exited
+    // Fallback: clean up Tailscale and pointer if process already exited
+    if (info.tailscale) {
+      teardownTailscaleServe(info.tailscale);
+    }
     try {
       fs.unlinkSync(pointer);
     } catch {
