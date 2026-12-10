@@ -93,6 +93,7 @@ ln -s ~/dev/personal/skills/skills/tdd ~/.agents/skills/tdd
 | Skill | What it does |
 |-------|--------------|
 | [`grilling`](skills/grilling/SKILL.md) | Grill the user relentlessly about a plan, decision, or idea. |
+| [`grill-web`](skills/grill-web/SKILL.md) | Grill the user relentlessly via a live full-screen web page designed for Zoom/Google Meet screen sharing. |
 | [`grill-with-docs`](skills/grill-with-docs/SKILL.md) | A relentless interview to sharpen a plan or design, which also creates docs (ADR's and glossary) as we go. |
 | [`domain-modeling`](skills/domain-modeling/SKILL.md) | Build and sharpen a project's domain model and its ubiquitous language. |
 | [`write-a-prd`](skills/write-a-prd/SKILL.md) | Create a PRD through user interview, codebase exploration, and module design, then submit as a GitHub issue. |
