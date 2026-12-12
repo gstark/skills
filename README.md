@@ -225,6 +225,7 @@ ln -s ~/dev/personal/skills/skills/tdd ~/.agents/skills/tdd
 
 | Skill | What it does |
 |-------|--------------|
+| [`autoweb`](skills/autoweb/SKILL.md) | Drive a real, visible Chromium browser on macOS (or remotely from Linux VMs over Tailscale via svc:autoweb) from the shell with the autoweb CLI. |
 | [`sentry-cli`](skills/sentry-cli/SKILL.md) | Guide for using the Sentry CLI to interact with Sentry from the command line. |
 | [`reverse-engineer-anything`](skills/reverse-engineer-anything/SKILL.md) | Reverse engineer native, managed, Electron/JavaScript, packaged, firmware, and browser targets with REA. |
 | [`capacitor-ios-fastlane`](skills/capacitor-ios-fastlane/SKILL.md) | Set up command-line iOS builds and App Store / TestFlight uploads for a Capacitor app using fastlane. |
